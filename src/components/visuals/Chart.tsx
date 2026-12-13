@@ -12,11 +12,11 @@ export function Chart({ spec }: { spec: ChartSpec }) {
   // Each series is matched to the x values; a missing value is left out rather than drawn as 0.
   const series = spec.series.map((s) => ({ name: s.name, values: spec.x.map((_, i) => s.values[i]) }));
   const all = series.flatMap((s) => s.values.filter((v): v is number => Number.isFinite(v)));
-  const [lo, hi] = niceRange(Math.min(0, ...all), Math.max(0, ...all));
+  const [lo, hi, unit] = niceRange(Math.min(0, ...all), Math.max(0, ...all));
   const y = (v: number) => M.top + innerH - ((v - lo) / (hi - lo)) * innerH;
   const band = innerW / spec.x.length;
   const xMid = (i: number) => M.left + band * (i + 0.5);
-  const ticks = Array.from({ length: 5 }, (_, i) => lo + ((hi - lo) * i) / 4);
+  const ticks = Array.from({ length: Math.round((hi - lo) / unit) + 1 }, (_, i) => lo + unit * i);
   const barW = Math.min(36, (band * 0.7) / series.length);
 
   return (
@@ -40,7 +40,7 @@ export function Chart({ spec }: { spec: ChartSpec }) {
                     key={`${si}-${i}`}
                     x={xMid(i) - (barW * series.length) / 2 + si * barW}
                     y={Math.min(y(v), y(0))}
-                    width={barW - 2}
+                    width={Math.max(1, barW - 2)}
                     height={Math.abs(y(v) - y(0))}
                     rx={3}
                     style={{ fill: seriesColor(si) }}
@@ -88,12 +88,14 @@ export function Chart({ spec }: { spec: ChartSpec }) {
   );
 }
 
-/** A range from `lo` to `hi` widened to round numbers, so the axis ticks read cleanly. */
-function niceRange(lo: number, hi: number): [number, number] {
-  if (hi === lo) return [lo, lo + 1];
+/** A range from `lo` to `hi` widened to round numbers, and the round step between its ticks
+ *  (at most about five of them), so the axis reads cleanly and 0 is always a tick. */
+function niceRange(lo: number, hi: number): [number, number, number] {
+  if (hi === lo) return [lo, lo + 1, 1];
   const step = 10 ** Math.floor(Math.log10((hi - lo) / 4));
-  const unit = [1, 2, 2.5, 5, 10].map((m) => m * step).find((u) => (hi - lo) / u <= 4) ?? step * 10;
-  return [Math.floor(lo / unit) * unit, Math.ceil(hi / unit) * unit];
+  const units = [1, 2, 2.5, 5, 10, 20].map((m) => m * step);
+  const unit = units.find((u) => Math.ceil(hi / u) - Math.floor(lo / u) <= 5) ?? step * 50;
+  return [Math.floor(lo / unit) * unit, Math.ceil(hi / unit) * unit, unit];
 }
 
 const formatNumber = (v: number) => (Math.abs(v) >= 1000 ? v.toLocaleString(undefined, { maximumFractionDigits: 0 }) : String(Number(v.toPrecision(4))));

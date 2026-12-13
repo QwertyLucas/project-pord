@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { ConceptMapSpec } from "@/lib/visuals";
-import { seriesColor } from "./series";
+import { seriesColor, seriesSoft } from "./series";
 
 const W = 640;
 const H = 420;
@@ -38,7 +38,8 @@ export function ConceptMap({ spec }: { spec: ConceptMapSpec }) {
       {spec.nodes.map((n) => {
         const p = layout.get(n.id)!;
         const w = nodeWidth(n.label);
-        const color = seriesColor(groups.indexOf(n.group));
+        const group = groups.indexOf(n.group);
+        const color = seriesColor(group);
         return (
           <g key={n.id}>
             <rect
@@ -47,7 +48,7 @@ export function ConceptMap({ spec }: { spec: ConceptMapSpec }) {
               width={w}
               height={NODE_H}
               rx={NODE_H / 2}
-              style={{ fill: `color-mix(in srgb, ${color} 18%, var(--quaternary-card))`, stroke: color }}
+              style={{ fill: seriesSoft(group), stroke: color }}
               strokeWidth={1.2}
             />
             <text x={p.x} y={p.y + 4} textAnchor="middle" fontSize={12.5} fontWeight={500} style={{ fill: "var(--tertiary)" }}>

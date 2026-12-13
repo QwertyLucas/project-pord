@@ -15,8 +15,8 @@ export function PasteDialog() {
     setText("");
   };
   const add = async () => {
-    await app.addPasted(title, text);
-    close();
+    // On a failure the dialog stays open, so the pasted text isn't lost.
+    if (await app.addPasted(title, text)) close();
   };
 
   return (

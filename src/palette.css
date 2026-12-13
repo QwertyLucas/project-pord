@@ -68,6 +68,13 @@
   --series-4: #c4b5d5;
   --series-5: #e6d29b;
   --series-6: #d8b0b5;
+  /* A concept map's boxes: their series colour, faint over a card. */
+  --series-1-soft: color-mix(in srgb, var(--series-1) 18%, var(--quaternary-card));
+  --series-2-soft: color-mix(in srgb, var(--series-2) 18%, var(--quaternary-card));
+  --series-3-soft: color-mix(in srgb, var(--series-3) 18%, var(--quaternary-card));
+  --series-4-soft: color-mix(in srgb, var(--series-4) 18%, var(--quaternary-card));
+  --series-5-soft: color-mix(in srgb, var(--series-5) 18%, var(--quaternary-card));
+  --series-6-soft: color-mix(in srgb, var(--series-6) 18%, var(--quaternary-card));
 
   color-scheme: dark;
 }

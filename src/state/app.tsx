@@ -29,11 +29,12 @@ interface AppState {
   open(view: View): void;
   toggleSidebar(): void;
   setPasteOpen(open: boolean): void;
-  importFiles(files: File[]): Promise<void>;
-  addPasted(title: string, text: string): Promise<void>;
-  deleteNote(id: string): Promise<void>;
+  importFiles(files: File[]): Promise<boolean>;
+  /** Whether the notes were added. */
+  addPasted(title: string, text: string): Promise<boolean>;
+  deleteNote(id: string): Promise<boolean>;
   visualize(noteId: string): Promise<void>;
-  deleteVisual(id: string): Promise<void>;
+  deleteVisual(id: string): Promise<boolean>;
   checkAi(): Promise<void>;
   showToast(message: string, tone?: Toast["tone"]): void;
 }
@@ -97,34 +98,63 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const open = useCallback((v: View) => setView(v), []);
 
-  const importFiles = useCallback(
-    async (files: File[]) => {
-      const usable = files.filter(isNoteFile);
-      if (usable.length < files.length) showToast("Only text and Markdown files (.txt, .md) can be added for now.", "error");
-      let last: Note | null = null;
-      for (const f of usable) {
-        const text = await f.text();
-        if (!text.trim()) continue;
-        last = await store.addNote({ title: titleFromFileName(f.name), fileName: f.name, text });
+  /** Runs a change to the notes, and says so if it fails instead of failing silently. */
+  const attempt = useCallback(
+    async (what: string, run: () => Promise<void>): Promise<boolean> => {
+      try {
+        await run();
+        return true;
+      } catch (e) {
+        console.error(e);
+        showToast(`Couldn't ${what}: ${e instanceof Error ? e.message : String(e)}`, "error");
+        return false;
       }
-      if (!last) return;
-      setNotes(await store.listNotes());
-      setView({ kind: "note", id: last.id });
     },
     [showToast],
   );
 
-  const addPasted = useCallback(async (title: string, text: string) => {
-    const note = await store.addNote({ title: title.trim() || "Untitled notes", fileName: "", text });
-    setNotes(await store.listNotes());
-    setView({ kind: "note", id: note.id });
-  }, []);
+  const importFiles = useCallback(
+    (files: File[]) =>
+      attempt("add the notes", async () => {
+        const usable = files.filter(isNoteFile);
+        if (usable.length < files.length) showToast("Only text and Markdown files (.txt, .md) can be added for now.", "error");
+        let last: Note | null = null;
+        let empty = 0;
+        for (const f of usable) {
+          const text = await f.text();
+          if (!text.trim()) {
+            empty++;
+            continue;
+          }
+          last = await store.addNote({ title: titleFromFileName(f.name), fileName: f.name, text });
+        }
+        if (empty && !last) showToast(empty === 1 ? "That file is empty." : "Those files are empty.", "error");
+        if (!last) return;
+        setNotes(await store.listNotes());
+        setView({ kind: "note", id: last.id });
+      }),
+    [attempt, showToast],
+  );
 
-  const deleteNote = useCallback(async (id: string) => {
-    await store.deleteNote(id);
-    setNotes((n) => n.filter((x) => x.id !== id));
-    setView((v) => (v.kind === "note" && v.id === id ? { kind: "home" } : v));
-  }, []);
+  const addPasted = useCallback(
+    (title: string, text: string) =>
+      attempt("add the notes", async () => {
+        const note = await store.addNote({ title: title.trim() || "Untitled notes", fileName: "", text });
+        setNotes(await store.listNotes());
+        setView({ kind: "note", id: note.id });
+      }),
+    [attempt],
+  );
+
+  const deleteNote = useCallback(
+    (id: string) =>
+      attempt("delete the notes", async () => {
+        await store.deleteNote(id);
+        setNotes((n) => n.filter((x) => x.id !== id));
+        setView((v) => (v.kind === "note" && v.id === id ? { kind: "home" } : v));
+      }),
+    [attempt],
+  );
 
   const visualize = useCallback(
     async (noteId: string) => {
@@ -133,10 +163,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setWorking((w) => new Set(w).add(noteId));
       try {
         const specs = await visualizeNote(note.title, note.text);
-        const made: Visual[] = [];
-        for (const spec of specs) made.push(await store.addVisual(noteId, spec));
-        if (openNote.current === noteId) setVisuals((v) => [...made, ...v]);
-        else showToast(`Pictures for "${note.title}" are ready.`);
+        // The notes may have been deleted while the AI was working: then there's nothing to save to.
+        if (!(await store.listNotes()).some((n) => n.id === noteId)) return;
+        for (const spec of specs) await store.addVisual(noteId, spec);
+        // Read back rather than added to what's shown, so a list read just before the save can't hide them.
+        if (openNote.current === noteId) {
+          const saved = await store.listVisuals(noteId);
+          if (openNote.current === noteId) setVisuals(saved);
+        } else showToast(`Pictures for "${note.title}" are ready.`);
       } catch (e) {
         console.error(e);
         showToast(e instanceof AiError ? `Couldn't make pictures: ${e.message}` : "Couldn't make pictures. Try again.", "error");
@@ -151,10 +185,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [notes, showToast],
   );
 
-  const deleteVisual = useCallback(async (id: string) => {
-    await store.deleteVisual(id);
-    setVisuals((v) => v.filter((x) => x.id !== id));
-  }, []);
+  const deleteVisual = useCallback(
+    (id: string) =>
+      attempt("remove the picture", async () => {
+        await store.deleteVisual(id);
+        setVisuals((v) => v.filter((x) => x.id !== id));
+      }),
+    [attempt],
+  );
 
   const value = useMemo<AppState>(
     () => ({

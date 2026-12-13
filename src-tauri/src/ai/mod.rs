@@ -74,7 +74,12 @@ pub async fn ai_ask(ai: State<'_, Ai>, request: Request) -> Result<String, Strin
         std::process::id(),
         ai.next.fetch_add(1, Ordering::Relaxed)
     ));
-    std::fs::write(&system_file, &request.system)
+    // A new file only (never one already there, or a link someone planted in a shared temp folder).
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&system_file)
+        .and_then(|mut f| std::io::Write::write_all(&mut f, request.system.as_bytes()))
         .map_err(|e| format!("Couldn't prepare the request: {e}"))?;
     let result = run(&bin, &env, &request, &system_file).await;
     let _ = std::fs::remove_file(&system_file);

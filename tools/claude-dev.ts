@@ -14,22 +14,26 @@ const effort = (_kind: string) => "medium";
 /** Same as `time_limit` in src-tauri/src/ai/mod.rs. */
 const timeoutFor = (_kind: string) => 300_000;
 
-function run(args: string[], input: string, timeoutMs: number): Promise<{ code: number | null; out: string; err: string }> {
+function run(args: string[], input: string, timeoutMs: number): Promise<{ code: number | null; out: string; err: string; timedOut: boolean }> {
   return new Promise((resolve) => {
     // An empty folder, so Claude Code doesn't pick up this project's own instructions.
     const child = spawn("claude", args, { cwd: tmpdir(), stdio: ["pipe", "pipe", "pipe"] });
     let out = "";
     let err = "";
-    const timer = setTimeout(() => child.kill(), timeoutMs);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill();
+    }, timeoutMs);
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (err += d));
     child.on("error", (e) => {
       clearTimeout(timer);
-      resolve({ code: -1, out, err: String(e) });
+      resolve({ code: -1, out, err: String(e), timedOut });
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      resolve({ code, out, err });
+      resolve({ code, out, err, timedOut });
     });
     child.stdin.end(input);
   });
@@ -98,6 +102,7 @@ export function claudeDev(): Plugin {
           })();
           if (r.code === 0 && result && !result.is_error && typeof result.result === "string") return res.end(JSON.stringify({ answer: result.result }));
           res.statusCode = 502;
+          if (r.timedOut) return res.end(JSON.stringify({ error: "Claude took too long to answer." }));
           res.end(JSON.stringify({ error: result?.result || r.err.trim().slice(-400) || `claude exited with ${r.code}` }));
         } catch (e) {
           res.statusCode = 500;

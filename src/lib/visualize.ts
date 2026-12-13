@@ -19,10 +19,12 @@ export async function visualizeNote(title: string, text: string): Promise<Visual
   const cut = text.length > MAX_CHARS;
   const prompt = `Notes titled "${title}"${cut ? " (only the first part; the rest was cut for length)" : ""}:\n\n${text.slice(0, MAX_CHARS)}`;
   const reply = await askJson("visualize", SYSTEM, prompt, Reply, VISUAL_SHAPES);
-  // Drop lines in a concept map that point at nodes it doesn't have, so the drawing never breaks.
+  // Drop repeated nodes in a concept map, and lines that point at nodes it doesn't have, so the
+  // drawing never breaks.
   return reply.visuals.map((v) => {
     if (v.kind !== "concept-map") return v;
-    const ids = new Set(v.nodes.map((n) => n.id));
-    return { ...v, edges: v.edges.filter((e) => ids.has(e.from) && ids.has(e.to) && e.from !== e.to) };
+    const ids = new Set<string>();
+    const nodes = v.nodes.filter((n) => !ids.has(n.id) && ids.add(n.id));
+    return { ...v, nodes, edges: v.edges.filter((e) => ids.has(e.from) && ids.has(e.to) && e.from !== e.to) };
   });
 }
