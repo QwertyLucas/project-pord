@@ -1,0 +1,65 @@
+# Checks every pull request (and main after each merge) on a Linux machine, which is quick and cheap:
+# the interface must type-check and build, and the Rust side must be formatted and lint-clean.
+name: CI
+# Third-party actions are pinned to exact commits (version in the comment), so a moved tag can't
+# swap in different code. Bump them on purpose.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Interface (type check + build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+
+  rust:
+    name: Desktop shell (cargo fmt + clippy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Linux build libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev
+
+      - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
+        with:
+          toolchain: stable # needed once pinned: the action otherwise reads the toolchain from its @ref
+          components: rustfmt, clippy
+
+      - uses: swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: src-tauri
+
+      - run: cargo fmt --check
+
+      # Tauri embeds the built interface at compile time; an empty folder is enough to lint.
+      - run: mkdir -p ../dist
+
+      - run: cargo clippy --all-targets --locked -- -D warnings
