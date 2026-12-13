@@ -1,0 +1,80 @@
+/* Every colour in the app, in one place. Experiment here: the rest of the code only names these.
+
+   Each part of the UI takes its colour from one of four roles:
+     primary     apricot: main buttons, the chosen item, focus rings, the main idea in a picture
+     secondary   honey: "working" dots, ideas the AI points you to
+     tertiary    ink: text, icons, lines, hover fills and the light on glass edges
+     quaternary  room: the window, panels, menus and the glass dock
+
+   Each role is one colour code. The shades under it are that colour at a strength (the %), so
+   changing a role's code recolours everything that uses it, and a % sets how strong one use is.
+   A few colours belong to no role (a red for removing things, black for shadows, and the series
+   colours that charts and diagrams draw with); they come after the roles. */
+:root {
+  /* ---------- The four roles ---------- */
+  --primary: #ffb27a;
+  --secondary: #ffc46b;
+  --tertiary: #f2f1ee;
+  /* The lightest panel (menus). The window and other panels are this colour darkened. */
+  --quaternary: #1d2027;
+
+  /* ---------- Primary: apricot ---------- */
+  --primary-soft: color-mix(in srgb, var(--primary) 14%, transparent); /* behind chosen items */
+  --primary-light: color-mix(in srgb, var(--primary) 70%, white); /* apricot text, lighter so it reads */
+  --on-primary: color-mix(in srgb, var(--primary) 16%, black); /* text on an apricot button */
+  --primary-selection: color-mix(in srgb, var(--primary) 26%, transparent); /* selected text */
+  --primary-focus: color-mix(in srgb, var(--primary) 60%, transparent); /* keyboard focus ring */
+
+  /* ---------- Secondary: honey ---------- */
+  --secondary-soft: color-mix(in srgb, var(--secondary) 14%, transparent); /* behind a working badge */
+
+  /* ---------- Tertiary: ink ---------- */
+  --tertiary-dim: color-mix(in srgb, var(--tertiary) 87%, black); /* body text a step below titles */
+  --tertiary-muted: color-mix(in srgb, var(--tertiary) 64%, black); /* descriptions, inactive tabs */
+  --tertiary-faint: color-mix(in srgb, var(--tertiary) 44%, black); /* hints, labels, placeholders */
+  --tertiary-line: color-mix(in srgb, var(--tertiary) 7%, transparent); /* dividers and outlines */
+  --tertiary-line-strong: color-mix(in srgb, var(--tertiary) 12%, transparent); /* outlines that must show */
+  --tertiary-hover: color-mix(in srgb, var(--tertiary) 6%, transparent); /* under the mouse */
+  --tertiary-active: color-mix(in srgb, var(--tertiary) 10%, transparent); /* pressed or chosen */
+  --edge-light: var(--tertiary); /* the light glass edges and sheens catch */
+
+  /* ---------- Quaternary: room ---------- */
+  --quaternary-window: color-mix(in srgb, var(--quaternary) 38%, black); /* the window behind everything */
+  --quaternary-lamp: color-mix(in srgb, var(--quaternary) 76%, black); /* the soft glow at the top of the window */
+  --quaternary-card: color-mix(in srgb, var(--quaternary) 72%, black); /* dialogs and cards */
+  --quaternary-glass: color-mix(in srgb, var(--quaternary-lamp) 86%, transparent); /* floating glass; the blur behind it does the rest */
+
+  /* ---------- Glass edges and shadows, built from the roles ---------- */
+  --rim:
+    inset 0 1px 0.5px color-mix(in srgb, var(--tertiary) 42%, transparent),
+    inset 0 -1px 1px color-mix(in srgb, var(--tertiary) 6%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--tertiary) 7%, transparent);
+  --shadow:
+    var(--rim), 0 12px 30px -14px color-mix(in srgb, var(--shade) 70%, transparent),
+    0 1px 4px color-mix(in srgb, var(--shade) 20%, transparent);
+  --shadow-lg:
+    var(--rim), 0 26px 60px -24px color-mix(in srgb, var(--shade) 85%, transparent),
+    0 2px 10px color-mix(in srgb, var(--shade) 25%, transparent);
+
+  /* ---------- Extras: colours outside the four roles ---------- */
+  --danger: #ff6b6b; /* removing things, errors */
+  --shade: #000; /* shadows, and the dimming behind dialogs */
+
+  /* Series: the colours charts and concept maps draw their groups and lines with, in turn
+     (src/components/visuals). Soft enough to sit together on the dark window. */
+  --series-1: #ffb27a;
+  --series-2: #a5bbd0;
+  --series-3: #a8bfa5;
+  --series-4: #c4b5d5;
+  --series-5: #e6d29b;
+  --series-6: #d8b0b5;
+  /* A concept map's boxes: their series colour, faint over a card. */
+  --series-1-soft: color-mix(in srgb, var(--series-1) 18%, var(--quaternary-card));
+  --series-2-soft: color-mix(in srgb, var(--series-2) 18%, var(--quaternary-card));
+  --series-3-soft: color-mix(in srgb, var(--series-3) 18%, var(--quaternary-card));
+  --series-4-soft: color-mix(in srgb, var(--series-4) 18%, var(--quaternary-card));
+  --series-5-soft: color-mix(in srgb, var(--series-5) 18%, var(--quaternary-card));
+  --series-6-soft: color-mix(in srgb, var(--series-6) 18%, var(--quaternary-card));
+
+  color-scheme: dark;
+}
